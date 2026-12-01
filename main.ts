@@ -83,10 +83,13 @@ class ScalpBot {
     this.closes.push(c);
   }
 
-  onBatch(state: BarsState, _batch: Batch): OrderInput[] {
-    const bar = state.latest.get(SYMBOL);
-    if (bar === undefined) return [];
-    this.recordClose(BigInt(bar.c));
+  onBatch(state: BarsState, batch: Batch): OrderInput[] {
+    // Only the bar this batch actually carries is fresh: on a gap minute the
+    // harness sends no bar for the symbol and state.latest would be stale,
+    // so a duplicate close must not enter the indicators.
+    const fresh = batch.bars.find((b) => b.symbol === SYMBOL);
+    if (fresh === undefined) return [];
+    this.recordClose(BigInt(fresh.c));
 
     // Warm-up batches cannot trade; keep building history through them.
     if (state.warmingUp) return [];
